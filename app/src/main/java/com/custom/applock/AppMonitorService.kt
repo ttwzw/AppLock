@@ -1,11 +1,15 @@
 package com.custom.applock
 
 import android.accessibilityservice.AccessibilityService
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.view.accessibility.AccessibilityEvent
+import androidx.core.app.NotificationCompat
 
 class AppMonitorService : AccessibilityService() {
 
@@ -33,7 +37,30 @@ class AppMonitorService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        startProtectionNotification()
         registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+    }
+
+    private fun startProtectionNotification() {
+        val channelId = "applock_guard_channel"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                channelId,
+                "حماية التطبيقات",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
+        }
+
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setContentTitle("AppLock نشط")
+            .setContentText("حماية التطبيقات المقفلة تعمل في الخلفية")
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setOngoing(true)
+            .build()
+
+        startForeground(1001, notification)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -62,7 +89,11 @@ class AppMonitorService : AccessibilityService() {
 
             if (!isStillUnlocked) {
                 val lockIntent = Intent(this, LockActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    addFlags(
+                        Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    )
                     putExtra("TARGET_PACKAGE", currentPkg)
                 }
                 startActivity(lockIntent)
